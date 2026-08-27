@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <algorithm>
 #include "game/field/jugem/JugemMove.hh"
 #include "game/field/jugem/JugemSwitch.hh"
 

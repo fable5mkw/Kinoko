@@ -7,13 +7,19 @@
 namespace Kinoko::Abstract::File {
 
 u8 *Load(const char *path, size_t &size) {
-    char filepath[256];
+    char filepath[512];
 
-    if (path[0] == '/') {
-        path++;
+    // Host-side absolute paths (drive letter or UNC) pass through untouched;
+    // game-style paths ("/Race/...") stay relative to the working directory.
+    if ((path[0] != '\0' && path[1] == ':') || (path[0] == '\\' && path[1] == '\\')) {
+        snprintf(filepath, sizeof(filepath), "%s", path);
+    } else {
+        if (path[0] == '/') {
+            path++;
+        }
+
+        snprintf(filepath, sizeof(filepath), "./%s", path);
     }
-
-    snprintf(filepath, sizeof(filepath), "./%s", path);
     std::ifstream file(filepath, std::ios::binary);
     if (!file) {
         PANIC("File with provided path %s was not loaded correctly!", path);

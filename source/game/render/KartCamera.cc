@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "KartCamera.hh"
 
 #include "game/field/CollisionDirector.hh"

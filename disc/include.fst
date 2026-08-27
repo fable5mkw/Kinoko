@@ -1,0 +1,9 @@
+files/Race/.svn
+files/Race/Competition/.svn
+files/Race/Competition/CommonObj/.svn
+files/Race/Course/.svn
+files/Race/Course/Object/.svn
+files/Race/Kart/.svn
+files/Race/TimeAttack/.svn
+files/Race/TimeAttack/ghost1/.svn
+files/Race/TimeAttack/ghost2/.svn

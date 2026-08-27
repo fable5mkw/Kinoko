@@ -55,6 +55,14 @@ public:
             return m_drivingWrongWay;
         }
 
+        [[nodiscard]] s16 currentLap() const {
+            return m_currentLap;
+        }
+
+        [[nodiscard]] f32 lapCompletion() const {
+            return m_lapCompletion;
+        }
+
         [[nodiscard]] const std::array<Timer, 3> &lapTimers() const {
             return m_lapTimers;
         }

@@ -28,6 +28,14 @@ public:
     }
 
     /// @beginGetters
+    [[nodiscard]] s16 timer(Type type) const {
+        return m_timers[static_cast<size_t>(type)];
+    }
+
+    [[nodiscard]] bool active(Type type) const {
+        return m_active[static_cast<size_t>(type)];
+    }
+
     [[nodiscard]] f32 multiplier() const {
         return m_multiplier;
     }

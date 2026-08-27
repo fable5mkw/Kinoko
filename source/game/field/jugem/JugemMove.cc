@@ -1,4 +1,6 @@
+#include <algorithm>
 #include "JugemMove.hh"
+#include <algorithm>
 
 #include "game/field/BoxColManager.hh"
 #include "game/field/CollisionDirector.hh"

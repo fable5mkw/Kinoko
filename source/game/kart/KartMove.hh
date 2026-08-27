@@ -233,6 +233,46 @@ public:
         return m_mtCharge;
     }
 
+    [[nodiscard]] u16 smtCharge() const {
+        return m_smtCharge;
+    }
+
+    [[nodiscard]] s16 ssmtCharge() const {
+        return m_ssmtCharge;
+    }
+
+    [[nodiscard]] s16 offroadInvincibility() const {
+        return m_offroadInvincibility;
+    }
+
+    [[nodiscard]] f32 realTurn() const {
+        return m_realTurn;
+    }
+
+    [[nodiscard]] f32 rawTurn() const {
+        return m_rawTurn;
+    }
+
+    [[nodiscard]] u16 mushroomBoostTimer() const {
+        return m_mushroomBoostTimer;
+    }
+
+    [[nodiscard]] s16 zipperBoostTimer() const {
+        return m_zipperBoostTimer;
+    }
+
+    [[nodiscard]] const KartBoost &boost() const {
+        return m_boost;
+    }
+
+    [[nodiscard]] virtual u32 wheelieFrames() const {
+        return 0;
+    }
+
+    [[nodiscard]] virtual s16 wheelieCooldown() const {
+        return 0;
+    }
+
     [[nodiscard]] f32 kclSpeedFactor() const {
         return m_kclSpeedFactor;
     }
@@ -542,6 +582,14 @@ public:
         constexpr f32 WHEELIE_THRESHOLD = 0.3f;
 
         return m_speedRatioCapped >= WHEELIE_THRESHOLD && m_speed >= 0.0f;
+    }
+
+    [[nodiscard]] u32 wheelieFrames() const override {
+        return m_wheelieFrames;
+    }
+
+    [[nodiscard]] s16 wheelieCooldown() const override {
+        return m_wheelieCooldown;
     }
 
     /// @endGetters

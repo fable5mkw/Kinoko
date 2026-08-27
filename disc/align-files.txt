@@ -1,0 +1,7 @@
+ 0x4 = files/Race/*.szs
+ 0x4 = files/Race/Competition/CommonObj/*.szs
+ 0x4 = files/Race/Course/*.szs
+ 0x4 = files/Race/Course/Object/*.brres
+ 0x4 = files/Race/Kart/*.szs
+ 0x4 = files/Race/TimeAttack/ghost1/*.rkg
+ 0x4 = files/Race/TimeAttack/ghost2/*.rkg

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "ObjectEscalator.hh"
 
 #include "game/field/CollisionDirector.hh"

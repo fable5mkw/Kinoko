@@ -1,3 +1,4 @@
+#include "host/KDumpSystem.hh"
 #include "host/KReplaySystem.hh"
 #include "host/KTestSystem.hh"
 #include "host/Option.hh"
@@ -42,6 +43,7 @@ int main(int argc, char **argv) {
     const std::unordered_map<std::string, std::function<KSystem *()>> modeMap = {
             {"test", []() -> KSystem * { return KTestSystem::CreateInstance(); }},
             {"replay", []() -> KSystem * { return KReplaySystem::CreateInstance(); }},
+            {"dump", []() -> KSystem * { return KDumpSystem::CreateInstance(); }},
     };
 
     if (argc < 2) {

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "ObjectFlamePoleFoot.hh"
 
 #include "game/field/CollisionDirector.hh"

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "ObjectTownBridge.hh"
 
 #include "game/system/RaceManager.hh"

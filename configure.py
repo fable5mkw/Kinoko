@@ -60,7 +60,7 @@ debug_cflags = [
     '-ggdb',
 ]
 
-common_ldflags = []
+common_ldflags = ['-static']
 
 n.rule(
     'cc',
