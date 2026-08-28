@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/KSystem.hh"
+#include "host/StateRow.hh"
 
 #include <egg/core/SceneManager.hh>
 
@@ -37,7 +38,6 @@ private:
 
     bool calcEnd() const;
     bool success() const;
-    void writeFrameRow();
 
     static void OnInit(System::RaceConfig *config, void *arg);
 
@@ -51,9 +51,7 @@ private:
     const char *m_outFileName;
     FILE *m_outFile;
     u32 m_frameIdx;
-    u32 m_rowsWritten;
-    bool m_lastItemBit;
-    u32 m_itemUses;
+    Host::StateRowWriter m_writer;
 };
 
 } // namespace Kinoko

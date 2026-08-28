@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/system/KPadController.hh"
+#include <array>
 #include "game/system/Random.hh"
 #include "game/system/map/MapdataCheckPoint.hh"
 #include "game/system/map/MapdataJugemPoint.hh"
@@ -33,7 +34,7 @@ public:
         Player();
         virtual ~Player() {}
 
-        void init();
+        void init(size_t idx);
         void calc();
 
         [[nodiscard]] Timer getLapSplit(size_t idx) const;
@@ -79,6 +80,14 @@ public:
         [[nodiscard]] const KPad *inputs() const {
             return m_inputs;
         }
+
+        [[nodiscard]] bool isFinished() const {
+            return m_finished;
+        }
+
+        void setFinished() {
+            m_finished = true;
+        }
         /// @endGetters
 
     private:
@@ -90,6 +99,8 @@ public:
         void incrementLap();
         void endRace(const Timer &finishTime);
 
+        size_t m_idx = 0;
+        bool m_finished = false;
         u16 m_checkpointId;
         f32 m_raceCompletion;
         f32 m_checkpointFactor; ///< The proportion of a lap for the current checkpoint
@@ -115,7 +126,7 @@ public:
 
     void init();
 
-    void findKartStartPoint(EGG::Vector3f &pos, EGG::Vector3f &angles);
+    void findKartStartPoint(EGG::Vector3f &pos, EGG::Vector3f &angles, u8 playerIdx = 0);
     void endPlayerRace(u32 idx);
 
     void calc();
@@ -126,7 +137,7 @@ public:
                 static_cast<std::underlying_type_t<Stage>>(stage);
     }
 
-    [[nodiscard]] MapdataJugemPoint *jugemPoint() const;
+    [[nodiscard]] MapdataJugemPoint *jugemPoint(size_t playerIdx = 0) const;
 
     /// @beginGetters
     /// @addr{0x80533090}
@@ -139,7 +150,16 @@ public:
     }
 
     [[nodiscard]] const Player &player() const {
-        return m_player;
+        return m_players[0];
+    }
+
+    [[nodiscard]] const Player &player(size_t idx) const {
+        ASSERT(idx < m_playerCount);
+        return m_players[idx];
+    }
+
+    [[nodiscard]] u8 playerCount() const {
+        return m_playerCount;
     }
 
     [[nodiscard]] const TimerManager &timerManager() const {
@@ -169,7 +189,8 @@ private:
     ~RaceManager() override;
 
     Random m_random;
-    Player m_player;
+    std::array<Player, 12> m_players;
+    u8 m_playerCount;
     TimerManager m_timerManager;
     Stage m_stage;
     u16 m_introTimer;

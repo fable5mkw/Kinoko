@@ -30,7 +30,8 @@ static constexpr std::array<StartBoostEntry, 6> START_BOOST_ENTRIES = {{
 KartState::KartState() {
     m_status.makeAllZero();
 
-    m_status.changeBit(inputs()->driftIsAuto(), eStatus::AutoDrift);
+    // AutoDrift is set in init(): the accessor (and therefore the kart's own pad) does not
+    // exist yet during construction — the old ctor call silently read player 0's pad.
 
     m_airtime = 0;
     m_cannonPointId = 0;
@@ -39,6 +40,7 @@ KartState::KartState() {
 
 /// @addr{0x8059455C}
 void KartState::init() {
+    m_status.changeBit(inputs()->driftIsAuto(), eStatus::AutoDrift);
     reset();
 }
 

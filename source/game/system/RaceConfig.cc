@@ -28,32 +28,37 @@ void RaceConfig::initRace() {
 /// @brief Initializes the controllers.
 /// @details This is normally scoped within RaceConfig::Scenario, but Kinoko doesn't support menus.
 void RaceConfig::initControllers() {
-    switch (m_raceScenario.players[0].type) {
-    case Player::Type::Ghost:
-        initGhost();
-        break;
-    case Player::Type::Local:
-        KPadDirector::Instance()->setHostPad(m_raceScenario.players[0].driftIsAuto);
-        break;
-    default:
-        PANIC("Players must be either local or ghost!");
-        break;
+    for (size_t i = 0; i < m_raceScenario.playerCount; ++i) {
+        switch (m_raceScenario.players[i].type) {
+        case Player::Type::Ghost:
+            initGhost(i);
+            break;
+        case Player::Type::Local:
+            KPadDirector::Instance()->setHostPad(i, m_raceScenario.players[i].driftIsAuto);
+            break;
+        default:
+            PANIC("Players must be either local or ghost!");
+            break;
+        }
     }
 }
 
 /// @addr{0x8052EEF0}
 /// @brief Initializes the ghost.
 /// @details This is normally scoped within RaceConfig::Scenario, but Kinoko doesn't support menus.
-void RaceConfig::initGhost() {
-    GhostFile ghost(m_ghost);
+void RaceConfig::initGhost(size_t idx) {
+    GhostFile ghost(m_ghosts[idx]);
 
-    m_raceScenario.course = ghost.course();
-    Player &player = m_raceScenario.players[0];
+    // Player 0's ghost defines the course; other ghosts must be from the same track.
+    if (idx == 0) {
+        m_raceScenario.course = ghost.course();
+    }
+    Player &player = m_raceScenario.players[idx];
     player.character = ghost.character();
     player.vehicle = ghost.vehicle();
     player.driftIsAuto = ghost.driftIsAuto();
 
-    KPadDirector::Instance()->setGhostPad(ghost.inputs(), ghost.driftIsAuto());
+    KPadDirector::Instance()->setGhostPad(idx, ghost.inputs(), ghost.driftIsAuto());
 }
 
 /// @addr{0x8052FE58}

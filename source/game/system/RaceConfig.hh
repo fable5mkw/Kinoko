@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 
 #include "game/system/GhostFile.hh"
 
@@ -57,7 +58,7 @@ public:
     void init();
     void initRace();
     void initControllers();
-    void initGhost();
+    void initGhost(size_t idx);
 
     [[nodiscard]] const Scenario &raceScenario() const {
         return m_raceScenario;
@@ -67,8 +68,24 @@ public:
         return m_raceScenario;
     }
 
+    /// @brief Host gate mode: spawn every kart at the SOLO pole position (placement 1 of 1)
+    /// so open-loop ghost inputs replay exactly as they do alone. League/race modes keep real
+    /// grid slots.
+    void setSoloSpawnOverride(bool v) {
+        m_soloSpawnOverride = v;
+    }
+
+    [[nodiscard]] bool soloSpawnOverride() const {
+        return m_soloSpawnOverride;
+    }
+
     void setGhost(const u8 *rkg) {
-        m_ghost = rkg;
+        m_ghosts[0] = rkg;
+    }
+
+    void setGhost(size_t idx, const u8 *rkg) {
+        ASSERT(idx < m_ghosts.size());
+        m_ghosts[idx] = rkg;
     }
 
     static void RegisterInitCallback(const InitCallback &callback, void *arg) {
@@ -90,7 +107,8 @@ private:
     ~RaceConfig() override;
 
     Scenario m_raceScenario;
-    RawGhostFile m_ghost;
+    std::array<RawGhostFile, 12> m_ghosts;
+    bool m_soloSpawnOverride = false;
 
     static RaceConfig *s_instance; ///< @addr{0x809BD728}
     static InitCallback s_onInitCallback;

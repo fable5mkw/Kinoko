@@ -320,6 +320,10 @@ public:
         return m_currentInputState;
     }
 
+    [[nodiscard]] bool hasController() const {
+        return m_controller != nullptr;
+    }
+
     [[nodiscard]] const RaceInputState &lastState() const {
         return m_lastInputState;
     }

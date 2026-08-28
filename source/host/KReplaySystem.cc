@@ -143,9 +143,9 @@ void KReplaySystem::reportFail(const std::string &msg) const {
 bool KReplaySystem::success() const {
     auto format = [](const System::Timer &timer) {
         std::ostringstream oss;
-        oss << std::setw(2) << std::setfill('0') << timer.min << ":" << std::setw(2)
-            << std::setfill('0') << timer.sec << "." << std::setw(3) << std::setfill('0')
-            << timer.mil;
+        oss << std::setw(2) << std::setfill('0') << static_cast<u32>(timer.min) << ":"
+            << std::setw(2) << std::setfill('0') << static_cast<u32>(timer.sec) << "."
+            << std::setw(3) << std::setfill('0') << static_cast<u32>(timer.mil);
         return oss.str();
     };
 

@@ -5,37 +5,59 @@ namespace Kinoko::System {
 /// @addr{0x805238F0}
 void KPadDirector::calc() {
     calcPads();
-    m_playerInput.calc();
+    for (auto &player : m_playerInputs) {
+        if (player.hasController()) {
+            player.calc();
+        }
+    }
 }
 
 /// @addr{0x805237E8}
 void KPadDirector::calcPads() {
-    m_ghostController->calc();
-    m_hostController->calc();
+    for (size_t i = 0; i < MAX_PLAYERS; ++i) {
+        m_ghostControllers[i]->calc();
+        m_hostControllers[i]->calc();
+    }
 }
 
 /// @addr{0x80523690}
 void KPadDirector::reset() {
-    m_playerInput.reset();
+    for (auto &player : m_playerInputs) {
+        player.reset();
+    }
 }
 
 /// @addr{0x80524580}
 void KPadDirector::startGhostProxies() {
-    m_playerInput.startGhostProxy();
+    for (auto &player : m_playerInputs) {
+        player.startGhostProxy();
+    }
 }
 
 /// @addr{0x805245DC}
 void KPadDirector::endGhostProxies() {
-    m_playerInput.endGhostProxy();
+    for (auto &player : m_playerInputs) {
+        player.endGhostProxy();
+    }
 }
 
 /// @addr{0x8052453C}
 void KPadDirector::setGhostPad(const u8 *inputs, bool driftIsAuto) {
-    m_playerInput.setGhostController(m_ghostController, inputs, driftIsAuto);
+    setGhostPad(0, inputs, driftIsAuto);
+}
+
+void KPadDirector::setGhostPad(size_t idx, const u8 *inputs, bool driftIsAuto) {
+    ASSERT(idx < MAX_PLAYERS);
+    m_playerInputs[idx].setGhostController(m_ghostControllers[idx], inputs, driftIsAuto);
 }
 
 void KPadDirector::setHostPad(bool driftIsAuto) {
-    m_playerInput.setHostController(m_hostController, driftIsAuto);
+    setHostPad(0, driftIsAuto);
+}
+
+void KPadDirector::setHostPad(size_t idx, bool driftIsAuto) {
+    ASSERT(idx < MAX_PLAYERS);
+    m_playerInputs[idx].setHostController(m_hostControllers[idx], driftIsAuto);
 }
 
 /// @addr{0x8052313C}
@@ -54,15 +76,16 @@ void KPadDirector::DestroyInstance() {
 
 /// @addr{0x805232F0}
 KPadDirector::KPadDirector() {
-    m_ghostController = EGG::egg_new<KPadGhostController>();
-    m_hostController = EGG::egg_new<KPadHostController>();
+    for (size_t i = 0; i < MAX_PLAYERS; ++i) {
+        m_ghostControllers[i] = EGG::egg_new<KPadGhostController>();
+        m_hostControllers[i] = EGG::egg_new<KPadHostController>();
+    }
 }
 
-/// @addr{0x805231DC}
 KPadDirector::~KPadDirector() {
-    if (s_instance) {
-        s_instance = nullptr;
-        WARN("KPadDirector instance not explicitly handled!");
+    for (size_t i = 0; i < MAX_PLAYERS; ++i) {
+        EGG::egg_delete(m_ghostControllers[i]);
+        EGG::egg_delete(m_hostControllers[i]);
     }
 }
 
