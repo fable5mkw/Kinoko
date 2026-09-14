@@ -42,6 +42,20 @@ size_t ObjectCollisionKart::checkCollision(const EGG::Matrix34f &mat, const EGG:
     return ObjectDirector::Instance()->checkKartObjectCollision(m_kartObject, m_hull);
 }
 
+/// @brief Poses the hull in world space and hands it back untested. Same transform the object
+/// path does; factored out so KartObjectManager's pairwise pass can GJK two karts' hulls.
+ObjectCollisionConvexHull *ObjectCollisionKart::poseHull(const EGG::Matrix34f &mat,
+        const EGG::Vector3f &v) {
+    if (!m_hull) {
+        return nullptr;
+    }
+
+    const EGG::Vector3f &scale = m_kartObject->scale();
+    m_hull->transform(mat, scale, v);
+    m_hull->setBoundingRadius(scale.x * m_hull->initRadius());
+    return m_hull;
+}
+
 /// @addr{0x80572544}
 EGG::Vector3f ObjectCollisionKart::GetHitDirection(u16 objKartHit) {
     EGG::Vector3f hitDepth = ObjectDirector::Instance()->hitDepth(objKartHit);

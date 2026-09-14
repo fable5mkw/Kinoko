@@ -5,6 +5,8 @@
 #include <abstract/File.hh>
 #include <egg/core/Heap.hh>
 
+#include <game/kart/KartObjectManager.hh>
+
 #include <game/system/KPadDirector.hh>
 #include <game/system/RaceManager.hh>
 
@@ -57,6 +59,8 @@ bool KRaceSystem::run() {
 #endif
 
     const u32 kartCount = static_cast<u32>(m_opponentCount + 1);
+    u64 contactFrames = 0;
+    u64 contactPairs = 0;
 
     fwrite("KRCE", 1, 4, stdout);
     u32 header[3] = {3, Host::STATE_ROW_FLOATS, kartCount};
@@ -93,6 +97,20 @@ bool KRaceSystem::run() {
             }
         }
         calc();
+        if (Kart::KartObjectManager::ContactEnabled()) {
+            size_t n = Kart::KartObjectManager::Instance()->contactCount();
+            if (n > 0) {
+                ++contactFrames;
+                contactPairs += n;
+            }
+        }
+    }
+
+    if (Kart::KartObjectManager::ContactEnabled()) {
+        fprintf(stderr, "KRCE contact: %llu frames with an overlap, %llu pair-overlaps total\n",
+                static_cast<unsigned long long>(contactFrames),
+                static_cast<unsigned long long>(contactPairs));
+        fflush(stderr);
     }
 
     // Final post-race batch so the parent sees the terminal state.
@@ -130,6 +148,10 @@ void KRaceSystem::parseOptions(int argc, char **argv) {
             }
         } else if (::strcmp(argv[i], "--solo-spawn") == 0) {
             m_soloSpawn = true;
+        } else if (::strcmp(argv[i], "--contact") == 0) {
+            // Kart-vs-kart contact (decision 0060). DETECTION ONLY so far: overlapping pairs are
+            // counted and reported, no force is applied, so this must NOT change any trajectory.
+            Kart::KartObjectManager::SetContactEnabled(true);
         } else {
             WARN("Unknown race option: %s", argv[i]);
         }

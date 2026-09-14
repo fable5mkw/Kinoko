@@ -1,6 +1,8 @@
 #include "KartObjectManager.hh"
 
 #include "game/kart/KartCollide.hh"
+
+#include "game/field/ObjectCollisionKart.hh"
 #include "game/kart/KartParamFileManager.hh"
 #include "game/system/RaceConfig.hh"
 
@@ -29,7 +31,48 @@ void KartObjectManager::calc() {
         object->calcSub();
         object->calc();
     }
+
+    calcKartContact();
 }
+
+/// @brief GJKs every pair of kart hulls and records the overlaps. Applies no force yet.
+void KartObjectManager::calcKartContact() {
+    m_contactCount = 0;
+    if (!s_contactEnabled || m_count < 2) {
+        return;
+    }
+
+    for (size_t i = 0; i < m_count; ++i) {
+        auto *ci = m_objects[i]->objectCollisionKart();
+        auto *hi = ci ? ci->poseHull(m_objects[i]->pose(), m_objects[i]->velocity()) : nullptr;
+        if (!hi) {
+            continue;
+        }
+
+        for (size_t j = i + 1; j < m_count; ++j) {
+            auto *cj = m_objects[j]->objectCollisionKart();
+            auto *hj = cj ? cj->poseHull(m_objects[j]->pose(), m_objects[j]->velocity()) : nullptr;
+            if (!hj) {
+                continue;
+            }
+
+            EGG::Vector3f depth;
+            if (!hi->check(*hj, depth)) {
+                continue;
+            }
+            if (m_contactCount >= MAX_CONTACTS) {
+                return;
+            }
+
+            size_t k = m_contactCount++;
+            m_contactNormal[k] = depth;
+            m_contactA[k] = static_cast<u8>(i);
+            m_contactB[k] = static_cast<u8>(j);
+        }
+    }
+}
+
+bool KartObjectManager::s_contactEnabled = false;
 
 /// @addr{0x8058FAA8}
 KartObjectManager *KartObjectManager::CreateInstance() {
