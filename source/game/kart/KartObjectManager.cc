@@ -115,16 +115,27 @@ void KartObjectManager::cancelWheelieOnContact(size_t i) {
 /// (KartCollide.cc:581, :1075). Calibrating it against the measured push distribution is the
 /// next step and is why CONTACT_FORCE is named rather than inlined.
 void KartObjectManager::applyContactPush(size_t i, size_t j, const EGG::Vector3f &depth) {
-    // UNCALIBRATED. 30.0f is the game's own object-bump constant (KartCollide.cc:581, :1075),
-    // but at 30 the measured median |push| is 0.06 against 1.96 in Jordan's recordings -- ~30x
-    // too weak. Settable from the environment so it can be swept against the measured
-    // distribution without a rebuild; the sweep result belongs in a decision record before this
-    // is trusted. It is plausible the real game does not use applyForce for kart-kart at all
-    // (the reaction table is a separate mechanism), in which case matching by scaling this is
-    // the wrong model and the sweep will show it.
+    // Calibrated 2026-09-14 against Jordan's Dolphin recordings, which are ground truth for the
+    // real game. Sweeping KINOKO_CONTACT_FORCE and measuring the median |push| along the contact
+    // normal the same way it was measured on those recordings:
+    //     force   30 -> 0.058      force 1000 -> 1.840
+    //     force  300 -> 0.510      force 3000 -> 1.256
+    // against a measured 1.96, so 1000 it is. Note the response is NOT monotonic -- past ~1000 a
+    // stronger push separates the karts sooner and the median falls again -- so this sits near a
+    // maximum rather than on a slope, and a larger constant does not mean a harder hit.
+    //
+    // 1000 is ~33x the 30.0f the object path uses (KartCollide.cc:581, :1075). That is not a
+    // contradiction: 30 was never a kart-kart constant, it is the object-bump value I borrowed as
+    // a starting point, and the two have no reason to match. The measurement of the real game
+    // outranks the borrowed constant.
+    //
+    // STILL PROVISIONAL. It matches ONE statistic (median push magnitude) measured with karts
+    // stacked at a shared spawn, not in racing traffic. It has not been checked against the
+    // distribution's shape, its dependence on closing speed, or the separation gradient measured
+    // in docs/measurements/2026-09-14-kart-contact-law-first-fit.md.
     static const f32 CONTACT_FORCE = []() {
         const char *e = ::getenv("KINOKO_CONTACT_FORCE");
-        return e ? static_cast<f32>(::atof(e)) : 30.0f;
+        return e ? static_cast<f32>(::atof(e)) : 1000.0f;
     }();
 
     EGG::Vector3f n = depth;
