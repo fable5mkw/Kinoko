@@ -31,10 +31,22 @@ void KRaceSystem::init() {
     m_sceneMgr->changeScene(0);
 }
 
-/// @brief Executes a frame, then refreshes the cached post-frame state row.
+/// @brief Executes a frame, then refreshes the cached post-frame state row for every kart.
 void KRaceSystem::calc() {
     m_sceneMgr->calc();
-    m_haveRow = m_writer.fill(m_row);
+
+    // Kart 0 gates the batch: if the policy's row is not ready the frame is not reportable,
+    // and a partial batch would desynchronise the parent's fixed-size read.
+    m_haveRow = m_writers[0].fill(m_rows[0], 0);
+    if (!m_haveRow) {
+        return;
+    }
+    for (size_t i = 1; i <= m_opponentCount; ++i) {
+        if (!m_writers[i].fill(m_rows[i], i)) {
+            m_haveRow = false;
+            return;
+        }
+    }
 }
 
 /// @brief Runs one episode over the stdin/stdout protocol.
@@ -44,8 +56,10 @@ bool KRaceSystem::run() {
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
 
+    const u32 kartCount = static_cast<u32>(m_opponentCount + 1);
+
     fwrite("KRCE", 1, 4, stdout);
-    u32 header[3] = {2, Host::STATE_ROW_FLOATS, 0};
+    u32 header[3] = {3, Host::STATE_ROW_FLOATS, kartCount};
     fwrite(header, sizeof(u32), 3, stdout);
     fflush(stdout);
 
@@ -69,7 +83,7 @@ bool KRaceSystem::run() {
                 applyAction(a);
             } else {
                 if (m_haveRow) {
-                    fwrite(m_row, sizeof(f32), Host::STATE_ROW_FLOATS, stdout);
+                    fwrite(m_rows, sizeof(f32), Host::STATE_ROW_FLOATS * kartCount, stdout);
                     fflush(stdout);
                 }
                 if (fread(a, 1, 8, stdin) != 8) {
@@ -81,15 +95,16 @@ bool KRaceSystem::run() {
         calc();
     }
 
-    // Final post-race row so the parent sees the terminal state.
+    // Final post-race batch so the parent sees the terminal state.
     if (m_haveRow) {
-        fwrite(m_row, sizeof(f32), Host::STATE_ROW_FLOATS, stdout);
+        fwrite(m_rows, sizeof(f32), Host::STATE_ROW_FLOATS * kartCount, stdout);
         fflush(stdout);
     }
     return true;
 }
 
-/// @brief Parses options: -g <base.rkg> (course/character/vehicle source).
+/// @brief Parses options: -g <base.rkg> (course/character/vehicle source), -o <ghost.rkg>
+/// repeated for each ghost opponent (up to MAX_KARTS - 1).
 void KRaceSystem::parseOptions(int argc, char **argv) {
     for (int i = 0; i < argc; ++i) {
         if (::strcmp(argv[i], "-g") == 0 && i + 1 < argc) {
@@ -100,6 +115,21 @@ void KRaceSystem::parseOptions(int argc, char **argv) {
                     m_baseRawGhostSize > sizeof(System::RawGhostFile)) {
                 PANIC("File cannot be a ghost! Check the file size.");
             }
+        } else if (::strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+            if (m_opponentCount >= MAX_KARTS - 1) {
+                PANIC("Too many opponents: max %zu", MAX_KARTS - 1);
+            }
+            size_t k = m_opponentCount++;
+            m_opponentFileNames[k] = argv[++i];
+            size_t size = 0;
+            m_rawOpponents[k] = Abstract::File::Load(m_opponentFileNames[k], size);
+
+            if (size < System::RKG_HEADER_SIZE || size > sizeof(System::RawGhostFile)) {
+                PANIC("Opponent file cannot be a ghost! Check the file size: %s",
+                        m_opponentFileNames[k]);
+            }
+        } else if (::strcmp(argv[i], "--solo-spawn") == 0) {
+            m_soloSpawn = true;
         } else {
             WARN("Unknown race option: %s", argv[i]);
         }
@@ -125,7 +155,10 @@ void KRaceSystem::DestroyInstance() {
 
 KRaceSystem::KRaceSystem()
     : m_baseGhostFileName(nullptr), m_baseRawGhost(nullptr), m_baseRawGhostSize(0),
-      m_haveRow(false) {}
+      m_opponentCount(0), m_soloSpawn(false), m_haveRow(false) {
+    m_opponentFileNames.fill(nullptr);
+    m_rawOpponents.fill(nullptr);
+}
 
 KRaceSystem::~KRaceSystem() {
     if (s_instance) {
@@ -135,9 +168,15 @@ KRaceSystem::~KRaceSystem() {
 
     EGG::egg_delete(m_sceneMgr);
     EGG::egg_free(const_cast<u8 *>(m_baseRawGhost));
+    for (size_t i = 0; i < m_opponentCount; ++i) {
+        EGG::egg_free(const_cast<u8 *>(m_rawOpponents[i]));
+    }
 }
 
 /// @brief Same termination condition as the replay/dump systems.
+/// @warning With opponents this fires on FinishGlobal, i.e. once the SLOWEST kart is done.
+/// Per-kart termination for the policy is the parent's job for now (it EOFs stdin); making
+/// that native is tracked in decision 0058 as a follow-up.
 bool KRaceSystem::calcEnd() const {
     constexpr u16 MAX_MINUTE_COUNT = 10;
 
@@ -184,16 +223,31 @@ void KRaceSystem::applyAction(const s8 *a) {
     }
 }
 
-/// @brief Race config: course/character/vehicle from the base ghost header, player is Local.
+/// @brief Race config: course/character/vehicle from the base ghost header, kart 0 is Local
+/// (the policy), karts 1..n are Ghost opponents replayed from their own -o files.
 void KRaceSystem::OnInit(System::RaceConfig *config, void * /* arg */) {
-    System::GhostFile ghost(System::RawGhostFile(Instance()->m_baseRawGhost));
+    auto *self = Instance();
+    System::GhostFile ghost(System::RawGhostFile(self->m_baseRawGhost));
 
     config->raceScenario().course = ghost.course();
+    config->raceScenario().playerCount = static_cast<u8>(self->m_opponentCount + 1);
+
+    // Real grid slots by default: an opponent stacked on the policy's spawn is not a race.
+    // --solo-spawn forces KMultiSystem's parity trick instead, which is the ONLY configuration
+    // in which a with-opponents run can be diffed against a solo run: at a real grid slot the
+    // policy starts 800 units away and identical inputs legitimately diverge.
+    config->setSoloSpawnOverride(self->m_soloSpawn);
+
     auto &player = config->raceScenario().players[0];
     player.character = ghost.character();
     player.vehicle = ghost.vehicle();
     player.driftIsAuto = ghost.driftIsAuto();
     player.type = System::RaceConfig::Player::Type::Local;
+
+    for (size_t i = 0; i < self->m_opponentCount; ++i) {
+        config->setGhost(i + 1, self->m_rawOpponents[i]);
+        config->raceScenario().players[i + 1].type = System::RaceConfig::Player::Type::Ghost;
+    }
 }
 
 } // namespace Kinoko
