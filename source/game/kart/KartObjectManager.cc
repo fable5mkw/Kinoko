@@ -3,6 +3,11 @@
 #include "game/kart/KartCollide.hh"
 
 #include "game/field/ObjectCollisionKart.hh"
+
+#include "game/kart/KartMove.hh"
+#include "game/kart/KartState.hh"
+
+#include <cstdlib>
 #include "game/kart/KartParamFileManager.hh"
 #include "game/system/RaceConfig.hh"
 
@@ -68,8 +73,71 @@ void KartObjectManager::calcKartContact() {
             m_contactNormal[k] = depth;
             m_contactA[k] = static_cast<u8>(i);
             m_contactB[k] = static_cast<u8>(j);
+
+            cancelWheelieOnContact(i);
+            cancelWheelieOnContact(j);
+            applyContactPush(i, j, depth);
         }
     }
+}
+
+/// @brief Contact with another kart cancels a wheelie. Jordan, 2026-09-14: "when im in a wheelie
+/// and come into any contact with any opponent at all it cancels my wheelie and drops my speed
+/// down significantly".
+/// @details Measured on four of his deliberate-contact races: of 13 contacts taken while in a
+/// wheelie, 10 cancelled it (77%), and those cost 52% of speed against 21% for contacts taken
+/// without one. There is no severity threshold to fit -- contact cancels, near-deterministically.
+/// This is the single most expensive event in traffic, and dropping the wheelie pre-emptively
+/// when an opponent closes is a named skill: his wheelie share is 51.6% when alone and 22-37%
+/// once anyone is within 3000 units.
+void KartObjectManager::cancelWheelieOnContact(size_t i) {
+    KartObject *object = m_objects[i];
+    if (!object->isBike()) {
+        return;
+    }
+    if (object->state()->isWheelie()) {
+        static_cast<KartMoveBike *>(object->move())->cancelWheelie();
+    }
+}
+
+/// @brief Mutual, opposite, lateral push along the contact normal.
+/// @details Jordan, 2026-09-14: "colliding into an opponent racer from the right side will push
+/// us slightly back to the right and them to the left". Measured on 32 twelve-kart recordings,
+/// 42,476 pair-frames binned by separation: the two karts' velocity changes along the normal are
+/// anti-correlated (-0.345 at 150-200 units), the effect is lateral rather than a speed tax
+/// (5.49 across the normal vs -2.64 along heading), it is "slight" (median 1.96 against a typical
+/// speed of 78), and it is gone beyond 300 units.
+///
+/// KartMove::applyForce is the game's own bump: it projects the hit direction into the ground
+/// plane (perpInPlane) -- already lateral, exactly as described -- and holds a 5-frame cooldown
+/// so a sustained overlap does not stack impulses frame after frame. The magnitude 30.0f is not
+/// invented: it is the constant the object-collision path already uses for a kart bump
+/// (KartCollide.cc:581, :1075). Calibrating it against the measured push distribution is the
+/// next step and is why CONTACT_FORCE is named rather than inlined.
+void KartObjectManager::applyContactPush(size_t i, size_t j, const EGG::Vector3f &depth) {
+    // UNCALIBRATED. 30.0f is the game's own object-bump constant (KartCollide.cc:581, :1075),
+    // but at 30 the measured median |push| is 0.06 against 1.96 in Jordan's recordings -- ~30x
+    // too weak. Settable from the environment so it can be swept against the measured
+    // distribution without a rebuild; the sweep result belongs in a decision record before this
+    // is trusted. It is plausible the real game does not use applyForce for kart-kart at all
+    // (the reaction table is a separate mechanism), in which case matching by scaling this is
+    // the wrong model and the sweep will show it.
+    static const f32 CONTACT_FORCE = []() {
+        const char *e = ::getenv("KINOKO_CONTACT_FORCE");
+        return e ? static_cast<f32>(::atof(e)) : 30.0f;
+    }();
+
+    EGG::Vector3f n = depth;
+    if (n.squaredLength() < 1e-12f) {
+        n = m_objects[i]->pose().base(3) - m_objects[j]->pose().base(3);
+        if (n.squaredLength() < 1e-12f) {
+            return;
+        }
+    }
+    n.normalise();
+
+    m_objects[i]->move()->applyForce(CONTACT_FORCE, n, false);
+    m_objects[j]->move()->applyForce(CONTACT_FORCE, -n, false);
 }
 
 bool KartObjectManager::s_contactEnabled = false;

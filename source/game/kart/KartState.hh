@@ -53,6 +53,10 @@ public:
         return m_status.onBit(eStatus::DriftManual, eStatus::DriftAuto);
     }
 
+    [[nodiscard]] bool isWheelie() const {
+        return m_status.onBit(eStatus::Wheelie);
+    }
+
     [[nodiscard]] u16 cannonPointId() const {
         return m_cannonPointId;
     }

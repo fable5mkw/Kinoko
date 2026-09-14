@@ -37,6 +37,8 @@ public:
     /// OFF by default -- SetContactEnabled(true) opts in -- so the solo stage-1 lane, whose
     /// engine is byte-pinned, cannot change behaviour.
     void calcKartContact();
+    void cancelWheelieOnContact(size_t i);
+    void applyContactPush(size_t i, size_t j, const EGG::Vector3f &depth);
 
     static void SetContactEnabled(bool v) {
         s_contactEnabled = v;
