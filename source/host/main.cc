@@ -1,4 +1,5 @@
 #include "host/KDumpSystem.hh"
+#include "host/KX2System.hh"
 #include "host/KMultiSystem.hh"
 #include "host/KRaceSystem.hh"
 #include "host/KReplaySystem.hh"
@@ -48,6 +49,7 @@ int main(int argc, char **argv) {
             {"dump", []() -> KSystem * { return KDumpSystem::CreateInstance(); }},
             {"race", []() -> KSystem * { return KRaceSystem::CreateInstance(); }},
             {"mdump", []() -> KSystem * { return KMultiSystem::CreateInstance(); }},
+            {"x2", []() -> KSystem * { return KX2System::CreateInstance(); }},
     };
 
     if (argc < 2) {
