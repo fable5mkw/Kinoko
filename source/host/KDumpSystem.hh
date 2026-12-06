@@ -50,6 +50,8 @@ private:
 
     const char *m_outFileName;
     FILE *m_outFile;
+    const char *m_statusFileName;   ///< optional diagnostic sidecar (-s): per-frame kart status bits, see KDumpSystem.cc
+    FILE *m_statusFile;
     u32 m_frameIdx;
     Host::StateRowWriter m_writer;
 };

@@ -5,6 +5,9 @@
 #include <abstract/File.hh>
 #include <egg/core/Heap.hh>
 
+#include <game/kart/KartObject.hh>
+#include <game/kart/KartObjectManager.hh>
+#include <game/kart/Status.hh>
 #include <game/system/RaceManager.hh>
 
 #include <cstring>
@@ -15,6 +18,14 @@ namespace Kinoko {
 
 // "KDMP" v2: rows are Host::STATE_ROW_FLOATS f32 in the layout documented in host/StateRow.hh.
 static constexpr u32 KDMP_VERSION = 2;
+
+// Optional diagnostic sidecar written with -s <status.bin> ("KSTA" v1). KDMP itself is unchanged.
+// Header: "KSTA", version, number of status bits, u32 words per row, reserved (u32 x4 after magic).
+// One row per KDMP row (same frames, same order): u32 race timer, then STATUS_WORDS u32 words holding eStatus bit i at word i/32, bit i%32.
+// Observation only: it exposes the kart status bits (InAction, InCannon, CannonStart, AfterCannon, HalfPipeRamp, Burnout, ...) already computed by the engine.
+static constexpr u32 KSTA_VERSION = 1;
+static constexpr u32 STATUS_BITS = static_cast<u32>(Kart::eStatus::FlagMax);
+static constexpr u32 STATUS_WORDS = (STATUS_BITS + 31) / 32;
 
 /// @brief Initializes the system.
 void KDumpSystem::init() {
@@ -38,6 +49,17 @@ void KDumpSystem::calc() {
     f32 row[Host::STATE_ROW_FLOATS];
     if (m_writer.fill(row)) {
         fwrite(row, sizeof(f32), Host::STATE_ROW_FLOATS, m_outFile);
+
+        if (m_statusFile) {
+            const auto *obj = Kart::KartObjectManager::Instance()->object(0);
+            u32 srow[1 + STATUS_WORDS] = {static_cast<u32>(System::RaceManager::Instance()->timer())};
+            for (u32 b = 0; b < STATUS_BITS; ++b) {
+                if (obj->status().onBit(static_cast<Kart::eStatus>(b))) {
+                    srow[1 + b / 32] |= 1u << (b % 32);
+                }
+            }
+            fwrite(srow, sizeof(u32), 1 + STATUS_WORDS, m_statusFile);
+        }
     }
     ++m_frameIdx;
 }
@@ -49,6 +71,12 @@ bool KDumpSystem::run() {
     u32 header[3] = {KDMP_VERSION, Host::STATE_ROW_FLOATS, 0};
     fwrite(header, sizeof(u32), 3, m_outFile);
 
+    if (m_statusFile) {
+        u32 sheader[4] = {KSTA_VERSION, STATUS_BITS, STATUS_WORDS, 0};
+        fwrite("KSTA", 1, 4, m_statusFile);
+        fwrite(sheader, sizeof(u32), 4, m_statusFile);
+    }
+
     while (!calcEnd()) {
         calc();
     }
@@ -59,10 +87,16 @@ bool KDumpSystem::run() {
     fclose(m_outFile);
     m_outFile = nullptr;
 
+    if (m_statusFile) {
+        fflush(m_statusFile);
+        fclose(m_statusFile);
+        m_statusFile = nullptr;
+    }
+
     return ok;
 }
 
-/// @brief Parses options: -g <ghost.rkg> -o <out.bin>
+/// @brief Parses options: -g <ghost.rkg> -o <out.bin> [-s <status.bin>]
 void KDumpSystem::parseOptions(int argc, char **argv) {
     for (int i = 0; i < argc; ++i) {
         if (::strcmp(argv[i], "-g") == 0 && i + 1 < argc) {
@@ -81,6 +115,8 @@ void KDumpSystem::parseOptions(int argc, char **argv) {
             ASSERT(m_currentGhost);
         } else if (::strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             m_outFileName = argv[++i];
+        } else if (::strcmp(argv[i], "-s") == 0 && i + 1 < argc) {
+            m_statusFileName = argv[++i];
         } else {
             WARN("Unknown dump option: %s", argv[i]);
         }
@@ -97,6 +133,13 @@ void KDumpSystem::parseOptions(int argc, char **argv) {
     m_outFile = fopen(m_outFileName, "wb");
     if (!m_outFile) {
         PANIC("Cannot open output file: %s", m_outFileName);
+    }
+
+    if (m_statusFileName) {
+        m_statusFile = fopen(m_statusFileName, "wb");
+        if (!m_statusFile) {
+            PANIC("Cannot open status sidecar file: %s", m_statusFileName);
+        }
     }
 }
 
@@ -115,7 +158,8 @@ void KDumpSystem::DestroyInstance() {
 
 KDumpSystem::KDumpSystem()
     : m_currentGhostFileName(nullptr), m_currentGhost(nullptr), m_currentRawGhost(nullptr),
-      m_currentRawGhostSize(0), m_outFileName(nullptr), m_outFile(nullptr), m_frameIdx(0) {}
+      m_currentRawGhostSize(0), m_outFileName(nullptr), m_outFile(nullptr), m_statusFileName(nullptr),
+      m_statusFile(nullptr), m_frameIdx(0) {}
 
 KDumpSystem::~KDumpSystem() {
     if (s_instance) {
@@ -125,6 +169,10 @@ KDumpSystem::~KDumpSystem() {
 
     if (m_outFile) {
         fclose(m_outFile);
+    }
+
+    if (m_statusFile) {
+        fclose(m_statusFile);
     }
 
     EGG::egg_delete(m_sceneMgr);
